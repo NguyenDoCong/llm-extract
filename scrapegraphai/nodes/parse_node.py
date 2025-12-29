@@ -12,7 +12,7 @@ from langchain_core.documents import Document
 from ..helpers import default_filters
 from ..utils.split_text_into_chunks import split_text_into_chunks
 from .base_node import BaseNode
-
+from urllib.parse import quote, urlparse, urlunparse
 
 class ParseNode(BaseNode):
     """
@@ -78,15 +78,38 @@ class ParseNode(BaseNode):
         self.logger.info(f"--- Executing {self.node_name} Node ---")
 
         input_keys = self.get_input_keys(state)
+        for key in input_keys:
+            print(f"Input Key: {key}")
         input_data = [state[key] for key in input_keys]
         docs_transformed = input_data[0]
+
+        try:
+
+            docs_transformed[0].page_content = quote(docs_transformed[0].page_content, safe=':/')
+
+
+            # exit()
+        except Exception as e:
+            print("Error in parsing HTML:", str(e))
+            exit()
+
         source = input_data[1] if self.parse_urls else None
+
 
         if self.parse_html:
             docs_transformed = Html2TextTransformer(
                 ignore_links=False
             ).transform_documents(input_data[0])
             docs_transformed = docs_transformed[0]
+
+            print("parsed source:", docs_transformed.page_content[:500])
+
+            with open("result.txt", "w") as f:
+                f.write(str(docs_transformed.page_content))
+
+            # exit()
+
+            # print("Parsing HTML content...")
 
             link_urls, img_urls = self._extract_urls(
                 docs_transformed.page_content, source
@@ -100,6 +123,7 @@ class ParseNode(BaseNode):
             docs_transformed = docs_transformed[0]
 
             try:
+                print("Extracting URLs...")
                 link_urls, img_urls = self._extract_urls(
                     docs_transformed.page_content, source
                 )
@@ -138,18 +162,30 @@ class ParseNode(BaseNode):
         Returns:
             Tuple[List[str], List[str]]: A tuple containing the extracted link URLs and image URLs.
         """
+
         if not self.parse_urls:
+            # print("URL parsing is disabled.")
             return [], []
 
         image_extensions = default_filters.filter_dict["img_exts"]
         url = ""
         all_urls = set()
 
+
         for group in ParseNode.url_pattern.findall(text):
+            print("group", group)
             for el in group:
                 if el != "":
+                    print("url", el)
                     url += el
-            all_urls.add(url)
+                    # Tách URL thành các phần
+                    p = urlparse(url)
+                    # Mã hóa phần đường dẫn (path) để xử lý dấu cách
+                    safe_path = quote(p.path)
+
+                    # Ghép lại thành URL hoàn chỉnh
+                    url_cleaned = urlunparse(p._replace(path=safe_path))
+            all_urls.add(url_cleaned)
             url = ""
 
         url = ""

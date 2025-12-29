@@ -62,6 +62,7 @@ class SmartScraperGraph(AbstractGraph):
         config: dict,
         schema: Optional[Type[BaseModel]] = None,
     ):
+        
         super().__init__(prompt, config, source, schema)
 
         self.input_key = "url" if source.startswith("http") else "local_dir"
